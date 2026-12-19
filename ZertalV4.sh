@@ -1,5 +1,6 @@
-
 #!/data/data/com.termux/files/usr/bin/bash
+
+set -eu
 
 # ==========================================================
 # ZERTAL TERMINAL V4.0.3
@@ -8,18 +9,19 @@
 # ==========================================================
 
 VERSION="4.0.3"
+
 PROJECT_DIR="$(cd "$(dirname "$0")" 2>/dev/null && pwd)"
+
 FISH_SOURCE="$PROJECT_DIR/Zertalv4.fish"
 ASSET_SOURCE="$PROJECT_DIR/assets/aosow.jpg"
 
 CONFIG_DIR="$HOME/.config/fish"
 ASSET_DIR="$CONFIG_DIR/assets"
+
 FISH_TARGET="$CONFIG_DIR/Zertalv4.fish"
 LOGO_TARGET="$ASSET_DIR/logo-v4.jpg"
-BASHRC="$HOME/.bashrc"
 
-START_MARKER="# >>> ZERTAL TERMINAL V4 AUTO START >>>"
-END_MARKER="# <<< ZERTAL TERMINAL V4 AUTO START <<<"
+BASHRC="$HOME/.bashrc"
 
 # -------------------- COLORS --------------------
 
@@ -74,11 +76,12 @@ fi
 
 # -------------------- BACKUP --------------------
 
-if [ -f "$BASHRC" ]; then
-    BACKUP="$BASHRC.backup.$(date +%Y%m%d_%H%M%S)"
-    cp "$BASHRC" "$BACKUP"
-    echo -e "${GRAY}[BACKUP] $BACKUP${RESET}"
-fi
+touch "$BASHRC"
+
+BACKUP="$BASHRC.backup.$(date +%Y%m%d_%H%M%S)"
+cp "$BASHRC" "$BACKUP"
+
+echo -e "${GRAY}[BACKUP] $BACKUP${RESET}"
 
 # -------------------- CREATE DIRECTORIES --------------------
 
@@ -103,33 +106,60 @@ fi
 
 echo -e "${GOLD}[OK]${RESET} Fish syntax validation passed."
 
-# -------------------- UPDATE BASHRC --------------------
+# -------------------- REMOVE OLD STARTUP BLOCKS --------------------
 
-touch "$BASHRC"
+TEMP_CLEAN="$(mktemp)"
+TEMP_FINAL="$(mktemp)"
 
-TEMP_BASHRC="$(mktemp)"
+trap 'rm -f "$TEMP_CLEAN" "$TEMP_FINAL"' EXIT
 
-if grep -Fq "$START_MARKER" "$BASHRC"; then
-    awk -v start="$START_MARKER" -v finish="$END_MARKER" '
-        $0 == start { inside=1; next }
-        $0 == finish { inside=0; next }
-        !inside { print }
-    ' "$BASHRC" > "$TEMP_BASHRC"
-else
-    cp "$BASHRC" "$TEMP_BASHRC"
-fi
+awk '
+/^# >>> ZERTAL TERMINAL V[234] AUTO START >>>$/ {
+    marked=1
+    next
+}
 
-cat >> "$TEMP_BASHRC" <<'EOF'
+/^# <<< ZERTAL TERMINAL V[234] AUTO START <<<$ {
+    marked=0
+    next
+}
 
+marked {
+    next
+}
+
+/^# ZERTAL_TERMINAL2_AUTO_START$/ {
+    legacy=1
+    next
+}
+
+legacy {
+    if ($0 ~ /^[[:space:]]*fi[[:space:]]*$/) {
+        legacy=0
+    }
+    next
+}
+
+{
+    print
+}
+' "$BASHRC" > "$TEMP_CLEAN"
+
+# -------------------- ACTIVATE ONLY V4 --------------------
+
+cat > "$TEMP_FINAL" <<'BLOCK'
 # >>> ZERTAL TERMINAL V4 AUTO START >>>
-if [ -t 0 ] && [ -z "${ZERTAL_V4_STARTED:-}" ] && command -v fish >/dev/null 2>&1; then
+if [ -t 0 ] && [ -z "${ZERTAL_V4_STARTED:-}" ] && [ -x "$PREFIX/bin/fish" ]; then
     export ZERTAL_V4_STARTED=1
-    exec fish --init-command "source '$HOME/.config/fish/Zertalv4.fish'"
+    exec "$PREFIX/bin/fish" --init-command "source '$HOME/.config/fish/Zertalv4.fish'"
 fi
 # <<< ZERTAL TERMINAL V4 AUTO START <<<
-EOF
 
-mv "$TEMP_BASHRC" "$BASHRC"
+BLOCK
+
+cat "$TEMP_CLEAN" >> "$TEMP_FINAL"
+
+mv "$TEMP_FINAL" "$BASHRC"
 
 # -------------------- FINISH --------------------
 
@@ -143,7 +173,9 @@ echo -e "${WHITE}Configuration:${RESET} $FISH_TARGET"
 echo -e "${WHITE}Logo:${RESET}          $LOGO_TARGET"
 echo -e "${WHITE}Startup:${RESET}       $BASHRC"
 echo
-
+echo -e "${GOLD}[OK]${RESET} V2 startup removed."
+echo -e "${GOLD}[OK]${RESET} V3/V4 previous startup removed."
+echo -e "${GOLD}[OK]${RESET} V4 startup priority configured."
 echo -e "${GRAY}No packages were installed or downloaded.${RESET}"
 echo -e "${GOLD}Restart Termux to launch ZERTAL TERMINAL V4.${RESET}"
 echo
