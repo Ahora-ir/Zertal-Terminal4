@@ -58,6 +58,13 @@ The interface combines gold, white, and gray elements on a dark terminal backgro
 > [!IMPORTANT]
 > Run the following steps in order inside Termux. Install the required packages first. The installer copies the configuration files and configures automatic startup; it does not install packages.
 
+---
+
+```bash 
+termux-setup-storage
+```
+
+
 ### 01 · Install prerequisites
 
 ```bash
