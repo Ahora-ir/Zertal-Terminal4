@@ -4,22 +4,17 @@ set -eu
 
 # ==================================================
 # ZERTAL TERMINAL V4 INSTALLER
-# VERSION 4.0.3
-# AUTHOR: AHURA
-# EDITION: GOLD
+# VERSION: 4.0.3
+# AUTHOR: AHURA | GOLD EDITION
 # ==================================================
 
-PROJECT_DIR="$(cd "$(dirname "$0")" && pwd)"
-
+PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 FISH_SOURCE="$PROJECT_DIR/Zertalv4.fish"
 LOGO_SOURCE="$PROJECT_DIR/assets/aosow.jpg"
-
 CONFIG_DIR="$HOME/.config/fish"
 ASSET_DIR="$CONFIG_DIR/assets"
-
 FISH_TARGET="$CONFIG_DIR/Zertalv4.fish"
 LOGO_TARGET="$ASSET_DIR/logo-v4.jpg"
-
 BASHRC="$HOME/.bashrc"
 
 GOLD='\033[1;33m'
@@ -28,100 +23,70 @@ RED='\033[1;31m'
 GRAY='\033[90m'
 RESET='\033[0m'
 
-# ---------------- HEADER ----------------
-
 clear
-
-echo -e "${GOLD}"
-echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-echo "          ZERTAL TERMINAL V4"
-echo "              INSTALLER"
-echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-echo -e "${RESET}"
-
-echo -e "${WHITE}Version : ${GOLD}4.0.3${RESET}"
-echo -e "${WHITE}Author  : ${GOLD}AHURA${RESET}"
-echo -e "${WHITE}Edition : ${GOLD}GOLD${RESET}"
+printf '%b\n' "$GOLD" '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━' '          ZERTAL TERMINAL V4' '              INSTALLER' '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━' "$RESET"
+printf '%b\n' "${WHITE}Version : ${GOLD}4.0.3${RESET}" "${WHITE}Author  : ${GOLD}AHURA${RESET}" "${WHITE}Edition : ${GOLD}GOLD${RESET}"
 echo
 
-# ---------------- CHECK FILES ----------------
-
+# Check required project files and Fish.
 if [ ! -f "$FISH_SOURCE" ]; then
-    echo -e "${RED}[ERROR] Zertalv4.fish not found.${RESET}"
+    printf '%b\n' "${RED}[ERROR] Zertalv4.fish not found: $FISH_SOURCE${RESET}"
     exit 1
 fi
 
 if [ ! -f "$LOGO_SOURCE" ]; then
-    echo -e "${RED}[ERROR] assets/aosow.jpg not found.${RESET}"
+    printf '%b\n' "${RED}[ERROR] assets/aosow.jpg not found: $LOGO_SOURCE${RESET}"
     exit 1
 fi
 
 if ! command -v fish >/dev/null 2>&1; then
-    echo -e "${RED}[ERROR] Fish is not installed.${RESET}"
+    printf '%b\n' "${RED}[ERROR] Fish is not installed. No packages were installed.${RESET}"
     exit 1
 fi
-
-# ---------------- VALIDATE FISH ----------------
 
 if ! fish -n "$FISH_SOURCE"; then
-    echo -e "${RED}[ERROR] Fish syntax validation failed.${RESET}"
+    printf '%b\n' "${RED}[ERROR] Fish syntax validation failed.${RESET}"
     exit 1
 fi
 
-# ---------------- BACKUP ----------------
+if ! command -v chafa >/dev/null 2>&1; then
+    printf '%b\n' "${GRAY}[WARNING] Chafa is not installed; logo display may be unavailable.${RESET}"
+fi
 
+# Back up .bashrc before changing it.
 touch "$BASHRC"
-
-BACKUP="$BASHRC.backup.$(date +%Y%m%d_%H%M%S)"
+BACKUP="$BASHRC.backup.$(date +%Y%m%d_%H%M%S).$$"
 cp "$BASHRC" "$BACKUP"
+printf '%b\n' "${GRAY}[BACKUP] $BACKUP${RESET}"
 
-echo -e "${GRAY}[BACKUP] $BACKUP${RESET}"
-
-# ---------------- INSTALL FILES ----------------
-
+# Install V4 Fish configuration and logo.
 mkdir -p "$ASSET_DIR"
-
 cp "$FISH_SOURCE" "$FISH_TARGET"
 cp "$LOGO_SOURCE" "$LOGO_TARGET"
-
-echo -e "${GOLD}[OK]${RESET} Fish configuration copied."
-echo -e "${GOLD}[OK]${RESET} Logo copied."
-echo -e "${GOLD}[OK]${RESET} Fish syntax validation passed."
-
-# ---------------- TEMP FILES ----------------
+printf '%b\n' "${GOLD}[OK]${RESET} Fish configuration copied." "${GOLD}[OK]${RESET} Logo copied." "${GOLD}[OK]${RESET} Fish syntax validation passed."
 
 TEMP_CLEAN="$(mktemp)"
 TEMP_FINAL="$(mktemp)"
-
 cleanup() {
     rm -f "$TEMP_CLEAN" "$TEMP_FINAL"
 }
+trap cleanup EXIT HUP INT TERM
 
-trap cleanup EXIT
-
-# ---------------- REMOVE OLD STARTUPS ----------------
-
-awk '
+# Remove managed V2/V3/V4 startup blocks and the older unmarked V2 block.
+# Conditions are deliberately kept on single lines for Android awk compatibility.
+if ! awk '
 {
-    if (
-        $0 == "# >>> ZERTAL TERMINAL V2 AUTO START >>>" ||
-        $0 == "# >>> ZERTAL TERMINAL V3 AUTO START >>>" ||
-        $0 == "# >>> ZERTAL TERMINAL V4 AUTO START >>>"
-    ) {
+    if ($0 == "# >>> ZERTAL TERMINAL V2 AUTO START >>>" || $0 == "# >>> ZERTAL TERMINAL V3 AUTO START >>>" || $0 == "# >>> ZERTAL TERMINAL V4 AUTO START >>>") {
         managed = 1
         next
     }
 
-    if (
-        $0 == "# <<< ZERTAL TERMINAL V2 AUTO START <<<" ||
-        $0 == "# <<< ZERTAL TERMINAL V3 AUTO START <<<" ||
-        $0 == "# <<< ZERTAL TERMINAL V4 AUTO START <<<"
-    ) {
+    if ($0 == "# <<< ZERTAL TERMINAL V2 AUTO START <<<" || $0 == "# <<< ZERTAL TERMINAL V3 AUTO START <<<" || $0 == "# <<< ZERTAL TERMINAL V4 AUTO START <<<") {
         managed = 0
         next
     }
 
-    if (managed) {
+    if (managed == 1) {
         next
     }
 
@@ -130,8 +95,8 @@ awk '
         next
     }
 
-    if (legacy) {
-        if ($0 == "fi" || $0 == "  fi") {
+    if (legacy == 1) {
+        if ($0 ~ /^[[:space:]]*fi[[:space:]]*$/) {
             legacy = 0
         }
         next
@@ -139,12 +104,13 @@ awk '
 
     print
 }
-' "$BASHRC" > "$TEMP_CLEAN"
+' "$BASHRC" > "$TEMP_CLEAN"; then
+    printf '%b\n' "${RED}[ERROR] Could not clean previous startup entries. .bashrc was not replaced.${RESET}"
+    exit 1
+fi
 
-# ---------------- ACTIVATE V4 ONLY ----------------
-
+# Add V4 as the only active Zertal startup.
 cat "$TEMP_CLEAN" > "$TEMP_FINAL"
-
 cat >> "$TEMP_FINAL" <<'BLOCK'
 
 # >>> ZERTAL TERMINAL V4 AUTO START >>>
@@ -155,28 +121,15 @@ fi
 # <<< ZERTAL TERMINAL V4 AUTO START <<<
 BLOCK
 
-# ---------------- APPLY ----------------
-
 mv "$TEMP_FINAL" "$BASHRC"
 
-# ---------------- FINISH ----------------
-
+printf '\n%b\n' "$GOLD" '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━' '       ZERTAL TERMINAL V4 INSTALLED' '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━' "$RESET"
+printf '%b\n' "${WHITE}Configuration:${RESET} $FISH_TARGET" "${WHITE}Logo:${RESET}          $LOGO_TARGET" "${WHITE}Startup:${RESET}       $BASHRC"
 echo
-echo -e "${GOLD}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${RESET}"
-echo -e "${GOLD}       ZERTAL TERMINAL V4 INSTALLED${RESET}"
-echo -e "${GOLD}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${RESET}"
-
+echo "[OK] V2 startup removed."
+echo "[OK] Previous V3/V4 startup entries removed."
+echo "[OK] V4 is now the only active Zertal startup."
+echo "[INFO] Backup: $BACKUP"
+echo "[INFO] No packages were installed or downloaded."
 echo
-echo -e "${WHITE}Configuration:${RESET} $FISH_TARGET"
-echo -e "${WHITE}Logo:${RESET}          $LOGO_TARGET"
-echo -e "${WHITE}Startup:${RESET}       $BASHRC"
-echo
-echo -e "${GOLD}[OK]${RESET} V2 startup removed."
-echo -e "${GOLD}[OK]${RESET} V3 startup removed."
-echo -e "${GOLD}[OK]${RESET} V4 startup configured."
-echo -e "${GOLD}[OK]${RESET} Previous startup flow replaced."
-echo
-echo -e "${GRAY}No packages were installed or downloaded.${RESET}"
-echo
-echo -e "${GOLD}Restart Termux to launch ZERTAL TERMINAL V4.${RESET}"
-echo
+echo "Restart Termux to launch ZERTAL TERMINAL V4."
